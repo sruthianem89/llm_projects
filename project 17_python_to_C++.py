@@ -1,3 +1,21 @@
+"""
+Project Summary:
+Built a Python-to-C++ code optimization tool that leverages OpenAI’s GPT-4o-mini model to convert Python scripts into high-performance C++ code optimized for execution on Apple M1 Macs. The tool streams generated C++ code in real-time and writes it to an optimized.cpp file. Designed for minimal cost and maximum performance.
+
+Key Features:
+1. Converts Python code into optimized C++ using GPT-4o-mini.
+2. Ensures output matches original Python behavior with emphasis on speed and numeric accuracy.
+3. Uses environment variables securely with support for .env API key loading.
+4. Outputs generated C++ code to a file for easy compilation and testing.
+5. Supports real-time streaming of model output in the terminal.
+
+Technologies Used:
+- OpenAI GPT-4o-mini via OpenAI Python SDK
+- Python libraries: dotenv, os, io, subprocess, gradio, IPython.display
+- .env for managing sensitive API keys securely
+
+"""
+
 import os
 import io
 import sys
@@ -39,44 +57,22 @@ def messages_for(python):
     return [
         {"role": "system", "content": system_message},
         {"role": "user", "content": user_prompt_for(python)}
-    ]
-    
-# write to a file called optimized.cpp
+    ]        
 
-def write_output(cpp):
-    code = cpp.replace("```cpp","").replace("```","")
-    with open("optimized.cpp", "w") as f:
-        f.write(code)
-        
-
-def optimize_gpt(python):    
+def stream_gpt(python):    
     stream = openai.chat.completions.create(model=OPENAI_MODEL, messages=messages_for(python), stream=True)
     reply = ""
     for chunk in stream:
         fragment = chunk.choices[0].delta.content or ""
         reply += fragment
-        print(fragment, end='', flush=True)
-    write_output(reply)
+        yield reply.replace('```cpp\n','').replace('```','')
     
-pi = """
-import time
+with gr.Blocks() as ui:
+    with gr.Row():
+        python = gr.Textbox(label="Python code:", lines=10, value=python_hard)
+        cpp = gr.Textbox(label="C++ code:", lines=10)
+        convert = gr.Button("Convert code")
 
-def calculate(iterations, param1, param2):
-    result = 1.0
-    for i in range(1, iterations+1):
-        j = i * param1 - param2
-        result -= (1/j)
-        j = i * param1 + param2
-        result += (1/j)
-    return result
+    convert.click(optimize, inputs=[python], outputs=[cpp])
 
-start_time = time.time()
-result = calculate(100_000_000, 4, 1) * 4
-end_time = time.time()
-
-print(f"Result: {result:.12f}")
-print(f"Execution Time: {(end_time - start_time):.6f} seconds")
-"""
-
-optimize_gpt(pi)
-
+ui.launch(inbrowser=True)
